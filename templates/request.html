@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Request a service · {{ co.COMPANY_SHORT }}{% endblock %}
+{% block body %}<main class="wrap narrow"><h1>Request a service</h1>
+<p class="muted">Only service name and description are required. Add contact details so we can reach you with your demo.</p>
+<form method="post" enctype="multipart/form-data" class="form">
+<label>Sector<select name="sector"><option value="">Select a sector (optional)</option>
+{% for s in sectors %}<option {{ 'selected' if f.sector == s.name }}>{{ s.name }}</option>{% endfor %}</select></label>
+<label>Service name *<input name="service" list="all" value="{{ f.service }}" required maxlength="150">
+<datalist id="all">{% for s in sectors %}{% for x in s.services %}<option value="{{ x }}">{% endfor %}{% endfor %}</datalist></label>
+<label>Description *<textarea name="description" rows="5" required placeholder="What should the software do? Who will use it?">{{ f.description }}</textarea></label>
+<label>Tag line<input name="tagline" value="{{ f.tagline }}" maxlength="150" placeholder="A short line for your brand"></label>
+<div class="two"><label>Contact name<input name="contact_name" value="{{ f.contact_name }}"></label>
+<label>Phone<input name="phone" value="{{ f.phone }}" inputmode="tel"></label></div>
+<label>Email<input type="email" name="email" value="{{ f.email }}"></label>
+<label>Address<textarea name="address" rows="2">{{ f.address }}</textarea></label>
+<label>Images (logo, screenshots, references)<input type="file" name="images" accept="image/*" multiple></label>
+<button class="btn">Send request</button></form></main>{% endblock %}

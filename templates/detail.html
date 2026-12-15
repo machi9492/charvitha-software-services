@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block body %}<main class="wrap narrow"><p><a href="{{ url_for('admin') }}">Back to requests</a></p>
+<h1>{{ r.service }}</h1><p class="muted">{{ r.ref }} · received {{ r.created }} · demo due {{ r.expected }}</p>
+<div class="card dl"><p><b>Sector</b> {{ r.sector or 'Not given' }}</p><p><b>Description</b></p><p class="pre">{{ r.description }}</p>
+<p><b>Tag line</b> {{ r.tagline or 'Not given' }}</p><p><b>Contact name</b> {{ r.contact_name or 'Not given' }}</p>
+<p><b>Phone</b> {% if r.phone %}<a href="tel:{{ r.phone }}">{{ r.phone }}</a>{% else %}Not given{% endif %}</p>
+<p><b>Email</b> {% if r.email %}<a href="mailto:{{ r.email }}">{{ r.email }}</a>{% else %}Not given{% endif %}</p>
+<p><b>Address</b> {{ r.address or 'Not given' }}</p>
+{% if r.images %}<p><b>Images</b></p><div class="imgs">{% for n in r.images.split(',') %}<a href="{{ url_for('file', name=n) }}" target="_blank"><img src="{{ url_for('file', name=n) }}" alt="Uploaded image {{ loop.index }}"></a>{% endfor %}</div>{% endif %}</div>
+<h2>Update request</h2><form method="post" class="form"><label>Status<select name="status">{% for s in statuses %}<option {{ 'selected' if r.status == s }}>{{ s }}</option>{% endfor %}</select></label>
+<label>Demo / service URL (shown to the customer)<input name="demo_url" value="{{ r.demo_url }}" placeholder="https://"></label>
+<label>Internal note<textarea name="admin_note" rows="3">{{ r.admin_note }}</textarea></label><button class="btn">Save changes</button></form></main>{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block body %}<main class="wrap"><div class="row"><h1>Service requests</h1><a class="btn line dark" href="{{ url_for('logout') }}">Log out</a></div>
+<form class="filter"><select name="status"><option value="">All statuses</option>{% for s in statuses %}<option {{ 'selected' if st == s }}>{{ s }}</option>{% endfor %}</select>
+<input name="q" value="{{ q }}" placeholder="Search reference, service, name, phone, email"><button class="btn sm">Filter</button><a href="{{ url_for('admin') }}">Clear</a></form>
+{% if not rows %}<p class="muted">No requests yet. New requests appear here as soon as someone submits the form.</p>{% else %}
+<div class="scroll"><table><tr><th>Ref</th><th>Received</th><th>Service</th><th>Contact</th><th>Status</th><th></th></tr>
+{% for r in rows %}<tr><td>{{ r.ref }}</td><td>{{ r.created }}</td><td><b>{{ r.service }}</b><br><small>{{ r.sector }}</small></td>
+<td>{{ r.contact_name }}<br><small>{{ r.phone }} {{ r.email }}</small></td><td><span class="tag">{{ r.status }}</span></td>
+<td><a href="{{ url_for('detail', id=r.id) }}">Open</a></td></tr>{% endfor %}</table></div>{% endif %}</main>{% endblock %}

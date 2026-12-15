@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block body %}<main class="wrap narrow"><h1>Track a request</h1>
+<form method="post" class="form"><label>Reference number<input name="ref" placeholder="CHS-XXXXXX" required></label><button class="btn">Check status</button></form>
+{% if r %}<div class="card"><p><b>{{ r.service }}</b></p><p>Status: <span class="tag">{{ r.status }}</span></p>
+<p>Expected demo: {{ r.expected }}</p>
+{% if r.demo_url %}<p>Your service link: <a href="{{ r.demo_url }}" target="_blank" rel="noopener">{{ r.demo_url }}</a></p>{% endif %}</div>{% endif %}</main>{% endblock %}
