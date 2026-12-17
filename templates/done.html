@@ -1,5 +1,13 @@
 {% extends "base.html" %}{% block body %}<main class="wrap narrow center"><h1>Your request has been initiated</h1>
-<div class="card"><p class="muted">Reference number</p><p class="ref">{{ r.ref }}</p><p><b>{{ r.service }}</b></p></div>
+<div class="card"><p class="muted">Reference number</p><p class="ref" id="refText">{{ r.ref }}</p><p><b>{{ r.service }}</b></p>
+<button type="button" class="btn line dark" id="copyRef">Copy reference number</button></div>
 <p>Our team will get back to you with a demo after {{ demo_days }} days (by {{ r.expected }}), with a service URL where possible.</p>
-<p class="muted">Save your reference number. You can check progress any time on the <a href="{{ url_for('track') }}">tracking page</a>.</p>
-<a class="btn line dark" href="{{ url_for('home') }}">Back to home</a></main>{% endblock %}
+<p class="muted">Save your reference number. Use it any time to check progress, or to edit your domain name, tag line, requirements and images.</p>
+<a class="btn" href="{{ url_for('track', ref=r.ref) }}">Track or edit this request</a>
+<a class="btn line dark" href="{{ url_for('home') }}">Back to home</a></main>
+<script>
+document.getElementById('copyRef').addEventListener('click', function () {
+  var b = this, t = document.getElementById('refText').textContent.trim();
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = 'Copied ✓'; }, function () { b.textContent = 'Press Ctrl+C to copy'; });
+});
+</script>{% endblock %}

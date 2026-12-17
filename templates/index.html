@@ -1,12 +1,57 @@
-{% extends "base.html" %}{% block body %}
-<section class="hero"><div class="wrap"><h1>{{ co.COMPANY_TAGLINE }}</h1><p class="lead">{{ co.COMPANY_INTRO }}</p>
-<p><a class="btn sun" href="{{ url_for('make_request') }}">Request a service</a>
-<a class="btn line" href="#services">Browse services</a></p>
-<ul class="ticker">{% for s in sectors %}<li><a href="#s{{ loop.index }}">{{ s.name }}</a></li>{% endfor %}</ul></div></section>
-<section id="services" class="wrap"><h2>Software services by sector</h2>
-<p class="muted">Select your sector to start a request. You can pick several services on the request page.</p>
-{% for s in sectors %}<div class="sector" id="s{{ loop.index }}"><h3><a href="{{ url_for('make_request', sector=s.name, _anchor='sec' ~ loop.index) }}">{{ s.name }}</a></h3>
-<ul class="svc">{% for x in s.services %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endfor %}</section>
-<section class="band"><div class="wrap narrow center"><h2>How it works</h2>
-<p>Tell us the services and what you need. Our team reviews it and comes back with a demo within {{ demo_days }} days, with a service link where possible.</p>
-<a class="btn" href="{{ url_for('make_request') }}">Request a service</a></div></section>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Software services by sector · {{ co.COMPANY_SHORT }}{% endblock %}
+{% block body %}
+<section class="hero">
+  <div class="wrap">
+    <p class="eyebrow">{{ co.COMPANY_SHORT }} · DIGITAL SOLUTIONS</p>
+    <h1>{{ co.COMPANY_TAGLINE }}</h1>
+    <p class="lead">{{ co.COMPANY_INTRO or 'Purpose-built websites, applications and business software to help your organization work smarter.' }}</p>
+    <p><a class="btn sun" href="#services">Request a service</a>
+       <a class="btn line" href="#services">Explore sectors</a></p>
+  </div>
+</section>
+
+{% set sector_images = ['real-estate','medical-clinics','hospitals','business','colleges','schools','hotels','institutions','political-parties','law-firms','temples','donations','organizations'] %}
+{% set sector_descriptions = [
+  'Property portals, lead management and real-estate operations.',
+  'Clinic appointments, patient records and day-to-day workflows.',
+  'Connected hospital operations, diagnostics and patient care.',
+  'Business automation, billing, inventory and customer management.',
+  'Digital platforms for admissions, students, fees and placements.',
+  'School administration, attendance and parent communication.',
+  'Guest bookings, front-desk operations and hospitality services.',
+  'Memberships, events, records and institutional workflows.',
+  'Member coordination, campaigns and public engagement tools.',
+  'Case tracking, client communication and legal-office management.',
+  'Darshan, seva, donations and temple administration systems.',
+  'Donor management, fundraising and contribution tracking.',
+  'Custom websites, applications, integrations and dashboards.'
+] %}
+<section id="services" class="wrap sectors-section">
+  <div class="section-heading">
+    <div><p class="eyebrow">INDUSTRIES WE SUPPORT</p><h2>Software services by sector</h2></div>
+    <p class="muted">Choose your sector to explore solutions designed around your work.</p>
+  </div>
+  <div class="sector-cards">
+    {% for s in sectors %}
+    {% set idx = loop.index0 %}
+    {% set image_name = sector_images[idx] if idx < sector_images|length else 'organizations' %}
+    {% set description = sector_descriptions[idx] if idx < sector_descriptions|length else 'Custom software solutions tailored to your organization.' %}
+    <a class="sector-card" href="{{ url_for('make_request', sector=s.name) }}" aria-label="Explore {{ s.name }} software services">
+      <div class="sector-card-image">
+        <img src="{{ url_for('static', filename='sectors/' ~ image_name ~ '.webp') }}" alt="{{ s.name }} software solutions" loading="lazy">
+      </div>
+      <div class="sector-card-content">
+        <h3>{{ s.name }}</h3>
+        <p>{{ description }}</p>
+        <span class="sector-card-link">Explore solutions <span aria-hidden="true">→</span></span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="band"><div class="wrap narrow center"><p class="eyebrow">LET'S BUILD SOMETHING USEFUL</p><h2>Have a project in mind?</h2>
+<p>Tell us what your organization needs. Our team will review your request and get back to you with the next steps.</p>
+<a class="btn" href="#services">Request a service</a></div></section>
+{% endblock %}

@@ -4,9 +4,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body>
 <header class="top"><a class="brand" href="{{ url_for('home') }}">{{ co.COMPANY_NAME }}</a>
-<nav><a href="{{ url_for('home') }}#services">Services</a><a href="{{ url_for('track') }}">Track a request</a>
-<a class="btn sm" href="{{ url_for('make_request') }}">Request a service</a></nav></header>
-{% with m = get_flashed_messages() %}{% if m %}<div class="flash" role="alert">{{ m[0] }}</div>{% endif %}{% endwith %}
+<nav><a href="{{ url_for('home') }}#services">Services</a><a href="{{ url_for('track') }}">Track &amp; edit request</a>
+<a class="btn sm" href="#services">Request a service</a></nav></header>
+{% with m = get_flashed_messages(with_categories=true) %}{% if m %}<div class="flash {{ m[0][0] }}" role="alert">{{ m[0][1] }}</div>{% endif %}{% endwith %}
 {% block body %}{% endblock %}
 <footer><p>{{ co.COMPANY_NAME }}</p>
 {% if co.COMPANY_PHONE or co.COMPANY_EMAIL %}<p>{{ co.COMPANY_PHONE }} {{ co.COMPANY_EMAIL }}</p>{% endif %}

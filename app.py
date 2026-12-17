@@ -61,6 +61,8 @@ def init_db():
         cols = [c[1] for c in d.execute("PRAGMA table_info(requests)")]
         if "service_type" not in cols:
             d.execute("ALTER TABLE requests ADD COLUMN service_type TEXT DEFAULT ''")
+        if "updated" not in cols:
+            d.execute("ALTER TABLE requests ADD COLUMN updated TEXT DEFAULT ''")
 
 def now():
     return dt.datetime.now(dt.timezone(dt.timedelta(minutes=int(E("TIMEZONE_OFFSET_MINUTES", 330)))))
@@ -78,14 +80,17 @@ def make_request():
          "phone": "", "email": "", "address": "", "requirements": [""]}
     if request.method == "POST":
         f.update({k: request.form.get(k, "").strip() for k in
-                  ("service", "tagline", "contact_name", "phone", "email", "address")})
-        picked = [v for v in dict.fromkeys(request.form.getlist("services")) if v in valid]
+                  ("service", "tagline", "contact_name", "phone", "email", "address", "sector")})
+        picked = [v for v in dict.fromkeys(request.form.getlist("services"))
+                  if v in valid and valid[v][0] == f["sector"]]
         f["services"] = picked
         reqs = [x for x in (" ".join(r.split()) for r in request.form.getlist("requirements")) if x]
         f["requirements"] = reqs or [""]
         files = [x for x in request.files.getlist("images") if x and x.filename]
         err = None
-        if not f["service"]: err = "Please enter the domain name."
+        if not f["sector"]: err = "Please choose a sector."
+        elif f["sector"] not in {s["name"] for s in SECTORS}: err = "Please choose a valid sector."
+        elif not f["service"]: err = "Please enter the domain name."
         elif not reqs: err = "Please add at least one requirement."
         elif not f["contact_name"]: err = "Please enter the contact name."
         elif not f["phone"]: err = "Please enter the phone number."
@@ -102,7 +107,7 @@ def make_request():
                 x.save(os.path.join(UP, n)); names.append(n)
             ref = "CHS-" + "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
             t = now()
-            sectors_used = ", ".join(dict.fromkeys(valid[v][0] for v in picked))
+            sectors_used = f["sector"] or ", ".join(dict.fromkeys(valid[v][0] for v in picked))
             services_used = "|".join(valid[v][1] for v in picked)
             db().execute("""INSERT INTO requests(ref,sector,service,service_type,description,tagline,contact_name,phone,email,
                 address,images,created,expected) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
@@ -118,13 +123,73 @@ def done(ref):
     r = db().execute("SELECT * FROM requests WHERE ref=?", (ref,)).fetchone() or abort(404)
     return render_template("done.html", r=r)
 
+def by_ref(ref):
+    return db().execute("SELECT * FROM requests WHERE ref=?", ((ref or "").strip().upper(),)).fetchone()
+
+def split_images(r):
+    return [x for x in (r["images"] or "").split(",") if x]
+
+def render_track(r=None, ref="", draft=None):
+    """Track page. When a request is found it also shows the edit form, pre-filled from the stored request (or from `draft`
+    when a save failed validation, so the customer's typing isn't lost)."""
+    d = None
+    if r:
+        d = draft or {"service": r["service"], "tagline": r["tagline"] or "", "remove": [],
+                      "requirements": [x for x in (r["description"] or "").splitlines() if x.strip()] or [""]}
+    return render_template("track.html", r=r, ref=ref, d=d, imgs=split_images(r) if r else [],
+                           editable=bool(r) and r["status"] != "Closed", max_images=int(E("MAX_IMAGES", 5)))
+
 @app.route("/track", methods=["GET", "POST"])
 def track():
-    r = None
-    if request.method == "POST":
-        r = db().execute("SELECT * FROM requests WHERE ref=?", (request.form.get("ref", "").strip().upper(),)).fetchone()
-        if not r: flash("We couldn't find that reference number. Check it and try again.")
-    return render_template("track.html", r=r)
+    ref = (request.values.get("ref") or "").strip().upper()
+    r = by_ref(ref) if ref else None
+    if ref and not r: flash("We couldn't find that reference number. Check it and try again.", "error")
+    return render_track(r, ref)
+
+@app.route("/track/<ref>/edit", methods=["POST"])
+def edit_request(ref):
+    """Customer self-service edit, authorised by the unique reference number."""
+    r = by_ref(ref) or abort(404)
+    ref = r["ref"]
+    if r["status"] == "Closed":
+        flash("This request is closed, so it can no longer be edited.", "error")
+        return redirect(url_for("track", ref=ref))
+    current = split_images(r)
+    remove = [x for x in dict.fromkeys(request.form.getlist("remove_image")) if x in current]   # only this request's own images
+    keep = [x for x in current if x not in remove]
+    reqs = [x for x in (" ".join(q.split()) for q in request.form.getlist("requirements")) if x]
+    draft = {"service": " ".join(request.form.get("service", "").split()),
+             "tagline": " ".join(request.form.get("tagline", "").split()),
+             "requirements": reqs or [""], "remove": remove}
+    files = [x for x in request.files.getlist("images") if x and x.filename]
+    mx = int(E("MAX_IMAGES", 5)); err = None
+    if not draft["service"]: err = "Please enter the domain name."
+    elif len(draft["service"]) > 150 or len(draft["tagline"]) > 150: err = "Domain name and tag line can be up to 150 characters."
+    elif not reqs: err = "Please keep at least one requirement."
+    elif any(len(x) > 300 for x in reqs): err = "Each requirement can be up to 300 characters."
+    elif len(keep) + len(files) > mx: err = f"You can have up to {mx} images in total. Remove some images or choose fewer new ones."
+    elif any(x.filename.rsplit(".", 1)[-1].lower() not in EXT for x in files): err = "Images must be PNG, JPG, WEBP or GIF."
+    if err:
+        flash(err, "error"); return render_track(r, ref, draft)
+    added = []
+    for x in files:
+        n = uuid.uuid4().hex + "." + x.filename.rsplit(".", 1)[-1].lower()
+        x.save(os.path.join(UP, n)); added.append(n)
+    db().execute("UPDATE requests SET service=?, tagline=?, description=?, images=?, updated=? WHERE id=?",
+                 (draft["service"], draft["tagline"], "\n".join(reqs), ",".join(keep + added),
+                  now().strftime("%Y-%m-%d %H:%M"), r["id"]))
+    db().commit()
+    for n in remove:                      # delete removed files from disk only after the DB update succeeded
+        try: os.remove(os.path.join(UP, os.path.basename(n)))
+        except OSError: pass
+    flash("Your changes have been saved.", "ok")
+    return redirect(url_for("track", ref=ref))
+
+@app.route("/track/<ref>/image/<name>")
+def request_image(ref, name):
+    r = by_ref(ref) or abort(404)
+    if name not in split_images(r): abort(404)      # the reference number only unlocks that request's own images
+    return send_from_directory(os.path.abspath(UP), name)
 
 # ---------- admin ----------
 def need_admin(fn):

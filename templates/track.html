@@ -1,5 +1,199 @@
-{% extends "base.html" %}{% block body %}<main class="wrap narrow"><h1>Track a request</h1>
-<form method="post" class="form"><label>Reference number<input name="ref" placeholder="CHS-XXXXXX" required></label><button class="btn">Check status</button></form>
-{% if r %}<div class="card"><p><b>{{ r.service }}</b></p><p>Status: <span class="tag">{{ r.status }}</span></p>
-<p>Expected demo: {{ r.expected }}</p>
-{% if r.demo_url %}<p>Your service link: <a href="{{ r.demo_url }}" target="_blank" rel="noopener">{{ r.demo_url }}</a></p>{% endif %}</div>{% endif %}</main>{% endblock %}
+{% extends "base.html" %}{% block title %}Track &amp; edit your request · {{ co.COMPANY_SHORT }}{% endblock %}
+{% block body %}
+<main class="wrap trk-wrap">
+  <div class="trk-head">
+    <p class="eyebrow">REQUEST CENTRE</p>
+    <h1>Track &amp; edit your request</h1>
+    <p class="muted">Enter your reference number to see progress and update your domain name, tag line, requirements and images.</p>
+  </div>
+
+  <form method="get" action="{{ url_for('track') }}" class="trk-lookup">
+    <label for="refInput">Reference number</label>
+    <div class="trk-lookup-row">
+      <input id="refInput" name="ref" value="{{ ref }}" placeholder="CHS-XXXXXX" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="btn">Find request</button>
+    </div>
+    <span class="muted small">You received this number when you submitted your request.</span>
+  </form>
+
+{% if r %}
+  {% set cur = statuses.index(r.status) if r.status in statuses else 0 %}
+  {% set sub = ['Request received', 'Our team is building', 'Demo is ready', 'Completed'] %}
+  <section class="trk-summary" id="summary">
+    <div class="trk-summary-top">
+      <div>
+        <span class="field-kicker">REFERENCE NUMBER</span>
+        <div class="trk-ref">{{ r.ref }}</div>
+        <div class="trk-domain">{{ r.service }}</div>
+        {% if r.tagline %}<div class="muted small">{{ r.tagline }}</div>{% endif %}
+      </div>
+      <div class="trk-meta">
+        <span class="tag trk-status">{{ r.status }}</span>
+        <dl>
+          <dt>Submitted</dt><dd>{{ r.created }}</dd>
+          <dt>Expected demo</dt><dd>{{ r.expected }}</dd>
+          {% if r.updated %}<dt>Last edited</dt><dd>{{ r.updated }}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+
+    <ol class="trk-steps" aria-label="Request progress">
+      {% for st in statuses %}
+      <li class="{{ 'done' if loop.index0 < cur or (loop.index0 == cur and r.status == 'Closed') else ('now' if loop.index0 == cur else '') }}" {% if loop.index0 == cur %}aria-current="step"{% endif %}>
+        <span class="dot">{% if loop.index0 < cur or (loop.index0 == cur and r.status == 'Closed') %}✓{% else %}{{ loop.index }}{% endif %}</span>
+        <b>{{ st }}</b><small>{{ sub[loop.index0] if loop.index0 < sub|length else '' }}</small>
+      </li>
+      {% endfor %}
+    </ol>
+
+    {% if r.demo_url %}<a class="btn trk-demo" href="{{ r.demo_url }}" target="_blank" rel="noopener">Open your service link →</a>{% endif %}
+
+    {% if r.sector or r.service_type %}
+    <div class="trk-chips">
+      {% if r.sector %}<span class="trk-chip is-sector">{{ r.sector }}</span>{% endif %}
+      {% if r.service_type %}{% for x in r.service_type.split('|') %}<span class="trk-chip">{{ x }}</span>{% endfor %}{% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="trk-edit" id="edit">
+    <div class="trk-edit-head">
+      <div><p class="eyebrow">YOUR DETAILS</p><h2>{{ 'Edit your request' if editable else 'Your request' }}</h2></div>
+      {% if editable %}<p class="muted small">Nothing changes until you press “Save changes”.</p>{% endif %}
+    </div>
+
+  {% if editable %}
+    <form method="post" action="{{ url_for('edit_request', ref=r.ref) }}" enctype="multipart/form-data" class="form request-form" id="editform" data-max="{{ max_images }}">
+      <section class="form-section">
+        <div class="form-section-title"><span>01</span><h2>Project details</h2></div>
+        <div class="form-grid two-col">
+          <label>Domain name *<input type="text" name="service" value="{{ d.service }}" required maxlength="150" placeholder="e.g. yourbusiness.com"></label>
+          <label>Tag line<input name="tagline" value="{{ d.tagline }}" maxlength="150" placeholder="A short line about your organization"></label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="form-section-title"><span>02</span><h2>Requirements</h2></div>
+        <p class="muted small">Change any point, remove it with × or add new ones. At least one requirement is needed.</p>
+        <ol id="reqlist" class="compact-reqlist">{% for q in d.requirements %}<li><input type="text" name="requirements" value="{{ q }}" maxlength="300" {{ 'required' if loop.first }} placeholder="e.g. Customers can book appointments online"><button type="button" class="rm" aria-label="Remove requirement" {{ 'hidden' if loop.length == 1 }}>&times;</button></li>{% endfor %}</ol>
+        <button type="button" class="btn line dark add-requirement" id="addreq">+ Add requirement</button>
+      </section>
+
+      <section class="form-section">
+        <div class="form-section-title"><span>03</span><h2>Images <small id="imgCount"></small></h2></div>
+        {% if imgs %}
+        <div class="img-grid" id="currentImgs">
+          {% for n in imgs %}
+          <label class="img-tile{{ ' is-removed' if n in d.remove }}">
+            <img src="{{ url_for('request_image', ref=r.ref, name=n) }}" alt="Uploaded image {{ loop.index }}" loading="lazy">
+            <input type="checkbox" name="remove_image" value="{{ n }}" class="vh" {{ 'checked' if n in d.remove }}>
+            <span class="img-action">Remove</span><span class="img-del">Will be removed<br><u>Tap to undo</u></span>
+          </label>
+          {% endfor %}
+        </div>
+        <p class="muted small">Tap an image to mark it for removal. Tap again to keep it.</p>
+        {% else %}
+        <p class="muted small">No images uploaded yet.</p>
+        {% endif %}
+
+        <label class="dropzone" id="dropzone" for="newImgs">
+          <span class="dz-icon" aria-hidden="true">+</span>
+          <span><b>Upload new images</b><small>Click to choose or drop files here · PNG, JPG, WEBP or GIF · up to {{ max_images }} images in total</small></span>
+          <input class="vh" type="file" id="newImgs" name="images" accept="image/*" multiple>
+        </label>
+        <div class="img-grid" id="newPreview" aria-live="polite"></div>
+        <p class="trk-warn" id="imgWarn" hidden></p>
+      </section>
+
+      <div class="form-submit-row">
+        <a class="back-link" href="{{ url_for('track', ref=r.ref) }}">Discard changes</a>
+        <button class="btn submit-btn">Save changes</button>
+      </div>
+    </form>
+
+  {% else %}
+    <div class="trk-lock">This request is <b>closed</b>, so editing is turned off. Please contact us if you need any changes.</div>
+    <section class="form-section">
+      <div class="form-section-title"><span>01</span><h2>Requirements</h2></div>
+      <ol class="reqlist">{% for q in r.description.splitlines() if q.strip() %}<li>{{ q }}</li>{% endfor %}</ol>
+    </section>
+    {% if imgs %}
+    <section class="form-section">
+      <div class="form-section-title"><span>02</span><h2>Images</h2></div>
+      <div class="img-grid">{% for n in imgs %}<a class="img-tile" href="{{ url_for('request_image', ref=r.ref, name=n) }}" target="_blank" rel="noopener"><img src="{{ url_for('request_image', ref=r.ref, name=n) }}" alt="Uploaded image {{ loop.index }}" loading="lazy"></a>{% endfor %}</div>
+    </section>
+    {% endif %}
+  {% endif %}
+  </section>
+{% endif %}
+</main>
+
+{% if r and editable %}
+<script>
+(function () {
+  var form = document.getElementById('editform'), MAX = parseInt(form.dataset.max, 10) || 5;
+  /* ---- requirements list ---- */
+  var list = document.getElementById('reqlist'), add = document.getElementById('addreq');
+  function sync() {
+    var items = list.querySelectorAll('li');
+    items.forEach(function (li, i) {
+      li.querySelector('input').required = (i === 0);
+      li.querySelector('.rm').hidden = (items.length === 1);
+    });
+  }
+  function addRow(focus) {
+    var li = document.createElement('li');
+    li.innerHTML = '<input type="text" name="requirements" maxlength="300" placeholder="Another requirement"><button type="button" class="rm" aria-label="Remove requirement">&times;</button>';
+    list.appendChild(li); sync();
+    if (focus) li.querySelector('input').focus();
+  }
+  add.addEventListener('click', function () { addRow(true); });
+  list.addEventListener('click', function (e) {
+    if (e.target.classList.contains('rm')) { e.target.parentNode.remove(); sync(); }
+  });
+  list.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.name === 'requirements') { e.preventDefault(); if (e.target.value.trim()) addRow(true); }
+  });
+  sync();
+
+  /* ---- images: mark for removal, preview new uploads, live count ---- */
+  var input = document.getElementById('newImgs'), preview = document.getElementById('newPreview'),
+      count = document.getElementById('imgCount'), warn = document.getElementById('imgWarn'),
+      drop = document.getElementById('dropzone'), OK = /^image\/(png|jpe?g|webp|gif)$/;
+  function refresh() {
+    var tiles = form.querySelectorAll('#currentImgs .img-tile'), kept = 0;
+    tiles.forEach(function (t) {
+      var gone = t.querySelector('input').checked;
+      t.classList.toggle('is-removed', gone);
+      if (!gone) kept++;
+    });
+    var files = Array.prototype.slice.call(input.files || []), total = kept + files.length;
+    count.textContent = '(' + total + ' of ' + MAX + ')';
+    var bad = files.some(function (f) { return !OK.test(f.type); });
+    warn.hidden = !(total > MAX || bad);
+    warn.textContent = bad ? 'Only PNG, JPG, WEBP or GIF images can be uploaded.'
+                           : 'That is more than ' + MAX + ' images. Remove some existing images or choose fewer new ones.';
+    preview.innerHTML = '';
+    files.forEach(function (f) {
+      var d = document.createElement('div'); d.className = 'img-tile new';
+      if (OK.test(f.type)) {
+        var im = document.createElement('img'); im.src = URL.createObjectURL(f); im.alt = f.name; d.appendChild(im);
+      }
+      var b = document.createElement('span'); b.className = 'img-new'; b.textContent = 'New'; d.appendChild(b);
+      preview.appendChild(d);
+    });
+    if (files.length) {
+      var c = document.createElement('button'); c.type = 'button'; c.className = 'trk-clear'; c.textContent = 'Clear new images';
+      c.onclick = function () { input.value = ''; refresh(); };
+      preview.appendChild(c);
+    }
+  }
+  form.addEventListener('change', function (e) { if (e.target === input || e.target.name === 'remove_image') refresh(); });
+  ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('drag'); }); });
+  ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.remove('drag'); }); });
+  drop.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) { input.files = e.dataTransfer.files; refresh(); } });
+  refresh();
+})();
+</script>
+{% endif %}
+{% endblock %}
