@@ -1,6 +1,6 @@
-{% extends "base.html" %}{% block body %}<main class="wrap narrow"><p><a href="{{ url_for('admin') }}">Back to requests</a></p>
+{% extends "admin_base.html" %}{% block body %}<main class="wrap narrow"><p><a href="{{ url_for('admin') }}">Back to requests</a></p>
 <h1>{{ r.service }}</h1><p class="muted">{{ r.ref }} · received {{ r.created }} · demo due {{ r.expected }}</p>
-<div class="card dl"><p><b>Sector</b> {{ r.sector or 'Not given' }}</p><p><b>Description</b></p><p class="pre">{{ r.description }}</p>
+<div class="card dl"><p><b>Domain name</b> {{ r.service }}</p><p><b>Sectors</b> {{ r.sector or 'Not given' }}</p><p><b>Services</b></p>{% if r.service_type %}<ul class="reqlist">{% for x in r.service_type.split('|') %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<p class="muted">None selected</p>{% endif %}<p><b>Requirements</b></p><ol class="reqlist">{% for x in r.description.splitlines() if x.strip() %}<li>{{ x }}</li>{% endfor %}</ol>
 <p><b>Tag line</b> {{ r.tagline or 'Not given' }}</p><p><b>Contact name</b> {{ r.contact_name or 'Not given' }}</p>
 <p><b>Phone</b> {% if r.phone %}<a href="tel:{{ r.phone }}">{{ r.phone }}</a>{% else %}Not given{% endif %}</p>
 <p><b>Email</b> {% if r.email %}<a href="mailto:{{ r.email }}">{{ r.email }}</a>{% else %}Not given{% endif %}</p>

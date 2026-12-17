@@ -15,12 +15,25 @@ os.makedirs(UP, exist_ok=True)
 EXT = {"png", "jpg", "jpeg", "webp", "gif"}
 STATUSES = ["New", "In progress", "Demo shared", "Closed"]
 DEMO_DAYS = int(E("DEMO_DAYS", 3))
+AP = "/" + E("ADMIN_PATH", "/charvitha-admin").strip("/")   # separate, non-public admin URL
+ADMIN_HOST = E("ADMIN_HOST", "").strip().lower()             # e.g. admin.charvithasoftwaresolutions.in (empty = no host split)
 
 SECTORS = []
 for i in range(1, 30):
     if E(f"SECTOR{i}_NAME"):
         SECTORS.append({"name": E(f"SECTOR{i}_NAME"),
                         "services": [s.strip() for s in E(f"SECTOR{i}_SERVICES", "").split("|") if s.strip()]})
+
+@app.before_request
+def split_hosts():
+    """With ADMIN_HOST set: the admin lives ONLY on that subdomain; the public site never serves admin pages."""
+    if not ADMIN_HOST: return
+    host = request.host.split(":")[0].lower()
+    is_admin_path = request.path == AP or request.path.startswith(AP + "/")
+    if host == ADMIN_HOST:
+        if request.path == "/": return redirect(AP)
+        if not (is_admin_path or request.endpoint == "static"): abort(404)
+    elif is_admin_path: abort(404)
 
 @app.context_processor
 def inject():
@@ -45,6 +58,9 @@ def init_db():
           tagline TEXT, contact_name TEXT, phone TEXT, email TEXT, address TEXT, images TEXT DEFAULT '',
           status TEXT DEFAULT 'New', demo_url TEXT DEFAULT '', admin_note TEXT DEFAULT '',
           created TEXT, expected TEXT)""")
+        cols = [c[1] for c in d.execute("PRAGMA table_info(requests)")]
+        if "service_type" not in cols:
+            d.execute("ALTER TABLE requests ADD COLUMN service_type TEXT DEFAULT ''")
 
 def now():
     return dt.datetime.now(dt.timezone(dt.timedelta(minutes=int(E("TIMEZONE_OFFSET_MINUTES", 330)))))
@@ -55,16 +71,27 @@ def home(): return render_template("index.html")
 
 @app.route("/request", methods=["GET", "POST"])
 def make_request():
-    f = {"service": request.args.get("service", ""), "sector": request.args.get("sector", "")}
+    # Columns reused: service=DOMAIN NAME, description=requirements (one per line),
+    # service_type=selected services joined by "|", sector=sectors of the selected services.
+    valid = {f"{s['name']}::{x}": (s["name"], x) for s in SECTORS for x in s["services"]}
+    f = {"service": "", "sector": request.args.get("sector", ""), "services": [], "tagline": "", "contact_name": "",
+         "phone": "", "email": "", "address": "", "requirements": [""]}
     if request.method == "POST":
-        f = {k: request.form.get(k, "").strip() for k in
-             ("sector", "service", "description", "tagline", "contact_name", "phone", "email", "address")}
+        f.update({k: request.form.get(k, "").strip() for k in
+                  ("service", "tagline", "contact_name", "phone", "email", "address")})
+        picked = [v for v in dict.fromkeys(request.form.getlist("services")) if v in valid]
+        f["services"] = picked
+        reqs = [x for x in (" ".join(r.split()) for r in request.form.getlist("requirements")) if x]
+        f["requirements"] = reqs or [""]
         files = [x for x in request.files.getlist("images") if x and x.filename]
         err = None
-        if not f["service"]: err = "Please enter the service name."
-        elif not f["description"]: err = "Please describe the service you need."
-        elif f["email"] and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", f["email"]): err = "That email address doesn't look right."
-        elif f["phone"] and not 7 <= len(re.sub(r"\D", "", f["phone"])) <= 15: err = "That phone number doesn't look right."
+        if not f["service"]: err = "Please enter the domain name."
+        elif not reqs: err = "Please add at least one requirement."
+        elif not f["contact_name"]: err = "Please enter the contact name."
+        elif not f["phone"]: err = "Please enter the phone number."
+        elif not 7 <= len(re.sub(r"\D", "", f["phone"])) <= 15: err = "That phone number doesn't look right."
+        elif not f["email"]: err = "Please enter the email address."
+        elif not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", f["email"]): err = "That email address doesn't look right."
         elif len(files) > int(E("MAX_IMAGES", 5)): err = f"You can upload up to {E('MAX_IMAGES', 5)} images."
         elif any(x.filename.rsplit(".", 1)[-1].lower() not in EXT for x in files): err = "Images must be PNG, JPG, WEBP or GIF."
         if err: flash(err)
@@ -75,10 +102,12 @@ def make_request():
                 x.save(os.path.join(UP, n)); names.append(n)
             ref = "CHS-" + "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(6))
             t = now()
-            db().execute("""INSERT INTO requests(ref,sector,service,description,tagline,contact_name,phone,email,
-                address,images,created,expected) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
-                (ref, f["sector"], f["service"], f["description"], f["tagline"], f["contact_name"], f["phone"],
-                 f["email"], f["address"], ",".join(names), t.strftime("%Y-%m-%d %H:%M"),
+            sectors_used = ", ".join(dict.fromkeys(valid[v][0] for v in picked))
+            services_used = "|".join(valid[v][1] for v in picked)
+            db().execute("""INSERT INTO requests(ref,sector,service,service_type,description,tagline,contact_name,phone,email,
+                address,images,created,expected) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (ref, sectors_used, f["service"], services_used, "\n".join(reqs), f["tagline"], f["contact_name"],
+                 f["phone"], f["email"], f["address"], ",".join(names), t.strftime("%Y-%m-%d %H:%M"),
                  (t + dt.timedelta(days=DEMO_DAYS)).strftime("%d %b %Y")))
             db().commit()
             return redirect(url_for("done", ref=ref))
@@ -104,7 +133,7 @@ def need_admin(fn):
         return fn(*a, **k) if session.get("admin") else redirect(url_for("login"))
     return w
 
-@app.route("/admin/login", methods=["GET", "POST"])
+@app.route(AP + "/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
         if request.form["user"] == E("ADMIN_USER") and request.form["password"] == E("ADMIN_PASSWORD"):
@@ -112,11 +141,11 @@ def login():
         flash("Incorrect username or password.")
     return render_template("login.html")
 
-@app.route("/admin/logout")
+@app.route(AP + "/logout")
 def logout():
-    session.clear(); return redirect(url_for("home"))
+    session.clear(); return redirect(url_for("login"))
 
-@app.route("/admin")
+@app.route(AP, strict_slashes=False)
 @need_admin
 def admin():
     st, q = request.args.get("status", ""), request.args.get("q", "").strip()
@@ -125,7 +154,7 @@ def admin():
     if q: sql += " AND (ref LIKE ? OR service LIKE ? OR contact_name LIKE ? OR phone LIKE ? OR email LIKE ?)"; a += [f"%{q}%"] * 5
     return render_template("admin.html", rows=db().execute(sql + " ORDER BY id DESC", a).fetchall(), st=st, q=q)
 
-@app.route("/admin/<int:id>", methods=["GET", "POST"])
+@app.route(AP + "/<int:id>", methods=["GET", "POST"])
 @need_admin
 def detail(id):
     r = db().execute("SELECT * FROM requests WHERE id=?", (id,)).fetchone() or abort(404)
@@ -139,7 +168,7 @@ def detail(id):
         db().commit(); flash("Saved."); return redirect(url_for("detail", id=id))
     return render_template("detail.html", r=r)
 
-@app.route("/admin/file/<name>")
+@app.route(AP + "/file/<name>")
 @need_admin
 def file(name):
     return send_from_directory(os.path.abspath(UP), name)

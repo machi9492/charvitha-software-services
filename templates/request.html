@@ -1,16 +1,51 @@
 {% extends "base.html" %}{% block title %}Request a service · {{ co.COMPANY_SHORT }}{% endblock %}
 {% block body %}<main class="wrap narrow"><h1>Request a service</h1>
-<p class="muted">Only service name and description are required. Add contact details so we can reach you with your demo.</p>
-<form method="post" enctype="multipart/form-data" class="form">
-<label>Sector<select name="sector"><option value="">Select a sector (optional)</option>
-{% for s in sectors %}<option {{ 'selected' if f.sector == s.name }}>{{ s.name }}</option>{% endfor %}</select></label>
-<label>Service name *<input name="service" list="all" value="{{ f.service }}" required maxlength="150">
-<datalist id="all">{% for s in sectors %}{% for x in s.services %}<option value="{{ x }}">{% endfor %}{% endfor %}</datalist></label>
-<label>Description *<textarea name="description" rows="5" required placeholder="What should the software do? Who will use it?">{{ f.description }}</textarea></label>
+<p class="muted">Required: domain name, at least one requirement, contact name, phone and email. Services are optional but help us understand your need.</p>
+<form method="post" enctype="multipart/form-data" class="form" id="reqform">
+<fieldset class="svcs"><legend>Services needed</legend>
+<p class="muted small">Tick every service you need. You can choose from more than one sector.</p>
+{% for s in sectors %}{% set si = loop.index %}<div class="sgroup{{ ' hl' if f.sector == s.name }}" id="sec{{ si }}"><h3>{{ s.name }}</h3>
+<div class="checks">{% for x in s.services %}{% set v = s.name ~ '::' ~ x %}<label class="chk"><input type="checkbox" name="services" value="{{ v }}" {{ 'checked' if v in f.services }}><span>{{ x }}</span></label>{% endfor %}</div></div>{% endfor %}
+</fieldset>
+<label>Domain name *<input type="text" name="service" value="{{ f.service }}" required maxlength="150" placeholder="e.g. yourbusiness.com"></label>
 <label>Tag line<input name="tagline" value="{{ f.tagline }}" maxlength="150" placeholder="A short line for your brand"></label>
-<div class="two"><label>Contact name<input name="contact_name" value="{{ f.contact_name }}"></label>
-<label>Phone<input name="phone" value="{{ f.phone }}" inputmode="tel"></label></div>
-<label>Email<input type="email" name="email" value="{{ f.email }}"></label>
+<fieldset class="reqs"><legend>Requirements *</legend>
+<p class="muted small">List what the software should do, one point per box. Use "Add requirement" for more points.</p>
+<ol id="reqlist">{% for r in f.requirements %}<li><input type="text" name="requirements" value="{{ r }}" maxlength="300" {{ 'required' if loop.first }} placeholder="e.g. Customers can book appointments online"><button type="button" class="rm" aria-label="Remove requirement" {{ 'hidden' if loop.length == 1 }}>&times;</button></li>{% endfor %}</ol>
+<button type="button" class="btn line dark" id="addreq">+ Add requirement</button></fieldset>
+<div class="two"><label>Contact name *<input name="contact_name" value="{{ f.contact_name }}" required maxlength="100"></label>
+<label>Phone *<input type="tel" name="phone" value="{{ f.phone }}" inputmode="tel" required maxlength="20"></label></div>
+<label>Email *<input type="email" name="email" value="{{ f.email }}" required maxlength="150"></label>
 <label>Address<textarea name="address" rows="2">{{ f.address }}</textarea></label>
 <label>Images (logo, screenshots, references)<input type="file" name="images" accept="image/*" multiple></label>
-<button class="btn">Send request</button></form></main>{% endblock %}
+<button class="btn">Send request</button></form></main>
+<script>
+(function () {
+  var list = document.getElementById('reqlist'), add = document.getElementById('addreq');
+  function sync() {
+    var items = list.querySelectorAll('li');
+    items.forEach(function (li, i) {
+      li.querySelector('input').required = (i === 0);
+      li.querySelector('.rm').hidden = (items.length === 1);
+    });
+  }
+  function addRow(focus) {
+    var li = document.createElement('li');
+    li.innerHTML = '<input type="text" name="requirements" maxlength="300" placeholder="Another requirement">' +
+                   '<button type="button" class="rm" aria-label="Remove requirement">&times;</button>';
+    list.appendChild(li); sync();
+    if (focus) li.querySelector('input').focus();
+  }
+  add.addEventListener('click', function () { addRow(true); });
+  list.addEventListener('click', function (e) {
+    if (e.target.classList.contains('rm')) { e.target.parentNode.remove(); sync(); }
+  });
+  list.addEventListener('keydown', function (e) {   // Enter adds a new point instead of submitting
+    if (e.key === 'Enter' && e.target.name === 'requirements') {
+      e.preventDefault();
+      if (e.target.value.trim()) addRow(true);
+    }
+  });
+  sync();
+})();
+</script>{% endblock %}

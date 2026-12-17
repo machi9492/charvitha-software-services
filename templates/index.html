@@ -4,9 +4,9 @@
 <a class="btn line" href="#services">Browse services</a></p>
 <ul class="ticker">{% for s in sectors %}<li><a href="#s{{ loop.index }}">{{ s.name }}</a></li>{% endfor %}</ul></div></section>
 <section id="services" class="wrap"><h2>Software services by sector</h2>
-<p class="muted">Pick a service to start your request. Don't see yours? Choose "Request a service" and describe it.</p>
-{% for s in sectors %}<div class="sector" id="s{{ loop.index }}"><h3>{{ s.name }}</h3>
-<ul class="svc">{% for x in s.services %}<li><a href="{{ url_for('make_request', service=x, sector=s.name) }}">{{ x }}</a></li>{% endfor %}</ul></div>{% endfor %}</section>
+<p class="muted">Select your sector to start a request. You can pick several services on the request page.</p>
+{% for s in sectors %}<div class="sector" id="s{{ loop.index }}"><h3><a href="{{ url_for('make_request', sector=s.name, _anchor='sec' ~ loop.index) }}">{{ s.name }}</a></h3>
+<ul class="svc">{% for x in s.services %}<li>{{ x }}</li>{% endfor %}</ul></div>{% endfor %}</section>
 <section class="band"><div class="wrap narrow center"><h2>How it works</h2>
-<p>Tell us the service and what you need. Our team reviews it and comes back with a demo within {{ demo_days }} days, with a service link where possible.</p>
+<p>Tell us the services and what you need. Our team reviews it and comes back with a demo within {{ demo_days }} days, with a service link where possible.</p>
 <a class="btn" href="{{ url_for('make_request') }}">Request a service</a></div></section>{% endblock %}
