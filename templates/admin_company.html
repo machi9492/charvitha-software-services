@@ -1,0 +1,22 @@
+{% extends "admin_base.html" %}{% block title %}Company page{% endblock %}
+{% block body %}<main class="wrap narrow"><div class="row"><h1>Company page</h1><a class="btn line dark" href="{{ url_for('about') }}" target="_blank">View public page</a></div>
+<p class="muted">Everything here appears on the public About us page. Motives and values are built into the page. Employees are managed under <a href="{{ url_for('admin_team') }}">Team</a>.</p>
+<form method="post" enctype="multipart/form-data" class="form">
+<div class="card"><h2>Logo</h2>
+{% if p.logo %}<img class="adm-thumb" src="{{ url_for('media', name=p.logo) }}" alt="Current logo"><label class="chk"><input type="checkbox" name="remove_logo"> Remove logo (use default)</label>{% else %}<p class="muted small">Using the default logo. Upload yours to replace it.</p>{% endif %}
+<label>Upload logo<input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/gif"></label></div>
+<div class="card"><h2>Company description</h2>
+<label>About the company<textarea name="about" rows="6" maxlength="3000">{{ p.about }}</textarea></label>
+<div class="two"><label>Founded (year)<input name="founded" value="{{ p.founded }}" maxlength="20"></label><span></span></div>
+<label>Mission<textarea name="mission" rows="2" maxlength="800">{{ p.mission }}</textarea></label>
+<label>Vision<textarea name="vision" rows="2" maxlength="800">{{ p.vision }}</textarea></label></div>
+<div class="card"><h2>CEO</h2>
+<div class="two"><label>Name<input name="ceo_name" value="{{ p.ceo_name }}" maxlength="100"></label><label>Title<input name="ceo_title" value="{{ p.ceo_title }}" placeholder="Chief Executive Officer" maxlength="100"></label></div>
+<label>Message to customers<textarea name="ceo_message" rows="4" maxlength="2500">{{ p.ceo_message }}</textarea></label>
+{% if p.ceo_photo %}<img class="adm-thumb" src="{{ url_for('media', name=p.ceo_photo) }}" alt="CEO photo"><label class="chk"><input type="checkbox" name="remove_ceo_photo"> Remove photo</label>{% endif %}
+<label>CEO photo<input type="file" name="ceo_photo" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+<p class="muted small">Until a name is entered, the page shows "CEO details will appear here soon."</p></div>
+<div class="card"><h2>Address and contact</h2>
+<label>Address<textarea name="address" rows="3">{{ p.address }}</textarea></label>
+<div class="two"><label>Phone<input name="phone" value="{{ p.phone }}"></label><label>Email<input name="email" value="{{ p.email }}"></label></div></div>
+<button class="btn">Save company page</button></form></main>{% endblock %}

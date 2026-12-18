@@ -2,12 +2,13 @@
 <title>{% block title %}{{ co.COMPANY_NAME }}{% endblock %}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml"><link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" sizes="any"><link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon-180.png') }}"><meta name="theme-color" content="#122641">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body>
-<header class="top"><a class="brand" href="{{ url_for('home') }}">{{ co.COMPANY_NAME }}</a>
-<nav><a href="{{ url_for('home') }}#services">Services</a><a href="{{ url_for('track') }}">Track &amp; edit request</a>
+<header class="top"><a class="brand" href="{{ url_for('home') }}"><img class="brand-mark" src="{{ url_for('static', filename='logo-icon.svg') }}" alt=""><span>{{ co.COMPANY_NAME }}</span></a>
+<nav><a href="{{ url_for('home') }}#services">Services</a><a href="{{ url_for('about') }}">About us</a><a href="{{ url_for('track') }}">Track &amp; edit request</a>
 <a class="btn sm" href="#services">Request a service</a></nav></header>
 {% with m = get_flashed_messages(with_categories=true) %}{% if m %}<div class="flash {{ m[0][0] }}" role="alert">{{ m[0][1] }}</div>{% endif %}{% endwith %}
 {% block body %}{% endblock %}
-<footer><p>{{ co.COMPANY_NAME }}</p>
+<footer><a href="{{ url_for('home') }}"><img class="foot-logo" src="{{ url_for('static', filename='logo-full.svg') }}" alt="{{ co.COMPANY_NAME }} logo"></a><p class="foot-links"><a href="{{ url_for('about') }}">About us: company, team &amp; values</a></p><p>{{ co.COMPANY_NAME }}</p>
 {% if co.COMPANY_PHONE or co.COMPANY_EMAIL %}<p>{{ co.COMPANY_PHONE }} {{ co.COMPANY_EMAIL }}</p>{% endif %}
 {% if co.COMPANY_ADDRESS %}<p>{{ co.COMPANY_ADDRESS }}</p>{% endif %}</footer></body></html>

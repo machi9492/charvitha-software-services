@@ -1,0 +1,19 @@
+{% extends "admin_base.html" %}{% block title %}Team{% endblock %}
+{% block body %}<main class="wrap narrow"><h1>Team</h1>
+<p class="muted">Employees added here appear on the public About us page, in the order set by the Order number.</p>
+<form method="post" enctype="multipart/form-data" class="form card"><h2>Add an employee</h2>
+<div class="two"><label>Full name<input name="name" required maxlength="100"></label><label>Role / designation<input name="role" required maxlength="100"></label></div>
+<label>Short bio (optional)<textarea name="bio" rows="2" maxlength="600"></textarea></label>
+<label>Photo (optional)<input type="file" name="photo" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+<div><button class="btn">Add employee</button></div></form>
+<h2>Current team ({{ team|length }})</h2>
+{% if not team %}<p class="muted">No employees yet.</p>{% endif %}
+{% for e in team %}<details class="card adm-emp"><summary>{% if e.photo %}<img class="adm-av" src="{{ url_for('media', name=e.photo) }}" alt="">{% else %}<span class="adm-av ph">{{ e.name[:1] }}</span>{% endif %}<span><b>{{ e.name }}</b><br><small class="muted">{{ e.role }}</small></span></summary>
+<form method="post" action="{{ url_for('edit_employee', id=e.id) }}" enctype="multipart/form-data" class="form">
+<div class="two"><label>Full name<input name="name" value="{{ e.name }}" required maxlength="100"></label><label>Role<input name="role" value="{{ e.role }}" required maxlength="100"></label></div>
+<label>Bio<textarea name="bio" rows="2" maxlength="600">{{ e.bio }}</textarea></label>
+<div class="two"><label>Order number<input type="number" name="sort" value="{{ e.sort }}"></label><label>Replace photo<input type="file" name="photo" accept="image/png,image/jpeg,image/webp,image/gif"></label></div>
+{% if e.photo %}<label class="chk"><input type="checkbox" name="remove_photo"> Remove current photo</label>{% endif %}
+<div><button class="btn sm">Save</button></div></form>
+<form method="post" action="{{ url_for('delete_employee', id=e.id) }}" onsubmit="return confirm('Remove {{ e.name|e }} from the team?')"><button class="btn line dark sm">Remove employee</button></form></details>{% endfor %}
+</main>{% endblock %}

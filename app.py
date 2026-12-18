@@ -59,6 +59,10 @@ def init_db():
           status TEXT DEFAULT 'New', demo_url TEXT DEFAULT '', admin_note TEXT DEFAULT '',
           created TEXT, expected TEXT)""")
         cols = [c[1] for c in d.execute("PRAGMA table_info(requests)")]
+        d.execute("""CREATE TABLE IF NOT EXISTS company(key TEXT PRIMARY KEY, value TEXT DEFAULT '')""")
+        d.execute("""CREATE TABLE IF NOT EXISTS employees(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, role TEXT, bio TEXT DEFAULT '',
+          photo TEXT DEFAULT '', sort INTEGER DEFAULT 0, created TEXT)""")
         if "service_type" not in cols:
             d.execute("ALTER TABLE requests ADD COLUMN service_type TEXT DEFAULT ''")
         if "updated" not in cols:
@@ -67,9 +71,51 @@ def init_db():
 def now():
     return dt.datetime.now(dt.timezone(dt.timedelta(minutes=int(E("TIMEZONE_OFFSET_MINUTES", 330)))))
 
+# ---------- company profile helpers ----------
+PROFILE_KEYS = ("about", "mission", "vision", "founded", "ceo_name", "ceo_title", "ceo_message", "ceo_photo",
+                "logo", "address", "phone", "email")
+
+def profile():
+    """Company profile from the database; address/phone/email fall back to the .env values."""
+    p = {k: "" for k in PROFILE_KEYS}
+    p.update({r["key"]: r["value"] or "" for r in db().execute("SELECT key, value FROM company")})
+    p["address"] = p["address"] or E("COMPANY_ADDRESS", "")
+    p["phone"] = p["phone"] or E("COMPANY_PHONE", "")
+    p["email"] = p["email"] or E("COMPANY_EMAIL", "")
+    p["about"] = p["about"] or E("COMPANY_INTRO", "")
+    return p
+
+def save_image(f, old=""):
+    """Validate + store an uploaded image; returns (filename, error). Removes the replaced file."""
+    if not f or not f.filename: return old, None
+    ext = f.filename.rsplit(".", 1)[-1].lower()
+    if ext not in EXT: return old, "Images must be PNG, JPG, WEBP or GIF."
+    n = uuid.uuid4().hex + "." + ext
+    f.save(os.path.join(UP, n)); drop_file(old)
+    return n, None
+
+def drop_file(name):
+    if name:
+        try: os.remove(os.path.join(UP, os.path.basename(name)))
+        except OSError: pass
+
 # ---------- public ----------
 @app.route("/")
 def home(): return render_template("index.html")
+
+@app.route("/about")
+def about():
+    team = db().execute("SELECT * FROM employees ORDER BY sort, id").fetchall()
+    return render_template("about.html", p=profile(), team=team)
+
+@app.route("/media/<name>")
+def media(name):
+    """Public company images (logo, CEO photo, team photos) - only files referenced by the company page are served."""
+    name = os.path.basename(name)
+    used = {r["value"] for r in db().execute("SELECT value FROM company WHERE key IN ('logo','ceo_photo')")}
+    used |= {r["photo"] for r in db().execute("SELECT photo FROM employees")}
+    if name not in used: abort(404)
+    return send_from_directory(os.path.abspath(UP), name)
 
 @app.route("/request", methods=["GET", "POST"])
 def make_request():
@@ -232,6 +278,69 @@ def detail(id):
                      (s, url, request.form.get("admin_note", "").strip(), id))
         db().commit(); flash("Saved."); return redirect(url_for("detail", id=id))
     return render_template("detail.html", r=r)
+
+@app.route(AP + "/company", methods=["GET", "POST"])
+@need_admin
+def admin_company():
+    p = profile()
+    if request.method == "POST":
+        new = {k: request.form.get(k, "").strip() for k in PROFILE_KEYS if k not in ("logo", "ceo_photo")}
+        for k, lim in (("about", 3000), ("mission", 800), ("vision", 800), ("ceo_message", 2500)):
+            new[k] = new[k][:lim]
+        err = None
+        for k in ("logo", "ceo_photo"):
+            if request.form.get("remove_" + k): drop_file(p[k]); new[k] = ""
+            else:
+                new[k], e = save_image(request.files.get(k), p[k]); err = err or e
+        if new["email"] and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", new["email"]): err = "That email address doesn't look right."
+        if err: flash(err)
+        else:
+            for k, v in new.items():
+                db().execute("INSERT INTO company(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, v))
+            db().commit(); flash("Company page saved."); return redirect(url_for("admin_company"))
+        p = {**p, **{k: v for k, v in new.items() if k not in ("logo", "ceo_photo")}}
+    return render_template("admin_company.html", p=p)
+
+@app.route(AP + "/team", methods=["GET", "POST"])
+@need_admin
+def admin_team():
+    if request.method == "POST":
+        name, role = request.form.get("name", "").strip(), request.form.get("role", "").strip()
+        if not name or not role: flash("Please enter the employee's name and role.")
+        else:
+            photo, err = save_image(request.files.get("photo"))
+            if err: flash(err)
+            else:
+                sort = db().execute("SELECT COALESCE(MAX(sort),0)+1 FROM employees").fetchone()[0]
+                db().execute("INSERT INTO employees(name,role,bio,photo,sort,created) VALUES(?,?,?,?,?,?)",
+                             (name[:100], role[:100], request.form.get("bio", "").strip()[:600], photo or "", sort,
+                              now().strftime("%Y-%m-%d %H:%M")))
+                db().commit(); flash(f"{name} was added to the team."); return redirect(url_for("admin_team"))
+    return render_template("admin_team.html", team=db().execute("SELECT * FROM employees ORDER BY sort, id").fetchall())
+
+@app.route(AP + "/team/<int:id>/edit", methods=["POST"])
+@need_admin
+def edit_employee(id):
+    e = db().execute("SELECT * FROM employees WHERE id=?", (id,)).fetchone() or abort(404)
+    name, role = request.form.get("name", "").strip(), request.form.get("role", "").strip()
+    if not name or not role:
+        flash("Name and role are required."); return redirect(url_for("admin_team"))
+    if request.form.get("remove_photo"): drop_file(e["photo"]); photo, err = "", None
+    else: photo, err = save_image(request.files.get("photo"), e["photo"])
+    if err:
+        flash(err); return redirect(url_for("admin_team"))
+    try: sort = int(request.form.get("sort", e["sort"]))
+    except ValueError: sort = e["sort"]
+    db().execute("UPDATE employees SET name=?, role=?, bio=?, photo=?, sort=? WHERE id=?",
+                 (name[:100], role[:100], request.form.get("bio", "").strip()[:600], photo, sort, id))
+    db().commit(); flash("Employee updated."); return redirect(url_for("admin_team"))
+
+@app.route(AP + "/team/<int:id>/delete", methods=["POST"])
+@need_admin
+def delete_employee(id):
+    e = db().execute("SELECT * FROM employees WHERE id=?", (id,)).fetchone() or abort(404)
+    db().execute("DELETE FROM employees WHERE id=?", (id,)); db().commit(); drop_file(e["photo"])
+    flash(f"{e['name']} was removed."); return redirect(url_for("admin_team"))
 
 @app.route(AP + "/file/<name>")
 @need_admin

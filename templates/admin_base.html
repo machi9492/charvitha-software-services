@@ -1,7 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>{% block title %}Admin{% endblock %} · {{ co.COMPANY_SHORT }}</title>
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml"><link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" sizes="any"><link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon-180.png') }}"><meta name="theme-color" content="#122641">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head><body>
 <header class="top"><span class="brand">{{ co.COMPANY_SHORT }} · ADMIN</span>
-<nav>{% if session.admin %}<a href="{{ url_for('admin') }}">Requests</a><a href="{{ url_for('logout') }}">Log out</a>{% endif %}</nav></header>
+<nav>{% if session.admin %}<a href="{{ url_for('admin') }}">Requests</a><a href="{{ url_for('admin_company') }}">Company page</a><a href="{{ url_for('admin_team') }}">Team</a><a href="{{ url_for('logout') }}">Log out</a>{% endif %}</nav></header>
 {% with m = get_flashed_messages() %}{% if m %}<div class="flash" role="alert">{{ m[0] }}</div>{% endif %}{% endwith %}
 {% block body %}{% endblock %}</body></html>

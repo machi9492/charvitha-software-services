@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}About us · {{ co.COMPANY_SHORT }}{% endblock %}
+{% block body %}
+{% set logo = url_for('media', name=p.logo) if p.logo else url_for('static', filename='logo-full.svg') %}
+<main class="about">
+<section class="ab-hero"><div class="wrap">
+  <img class="ab-logo" src="{{ logo }}" alt="{{ co.COMPANY_NAME }} logo">
+  <p class="eyebrow">ABOUT US</p>
+  <h1>{{ co.COMPANY_NAME }}</h1>
+  <p class="lead">{{ co.COMPANY_TAGLINE }}</p>
+  <ul class="ab-chips"><li>Customer satisfaction first</li><li>Fair, low pricing</li><li>Demo in {{ demo_days }} days</li></ul>
+</div></section>
+
+<section class="wrap ab-sec" id="company">
+  <div class="ab-two">
+    <div>
+      <p class="eyebrow">WHO WE ARE</p><h2>Company information</h2>
+      {% if p.about %}{% for para in p.about.split('\n') if para.strip() %}<p>{{ para }}</p>{% endfor %}
+      {% else %}<p>We design and build websites, applications and business software for organizations of every kind. Our work is guided by one idea: software should make your day calmer, not harder.</p>{% endif %}
+    </div>
+    <dl class="ab-facts">
+      <div><dt>Company</dt><dd>{{ co.COMPANY_NAME }}</dd></div>
+      {% if p.founded %}<div><dt>Founded</dt><dd>{{ p.founded }}</dd></div>{% endif %}
+      <div><dt>Sectors served</dt><dd>{{ sectors|length }}</dd></div>
+      {% if p.ceo_name %}<div><dt>Chief Executive Officer</dt><dd>{{ p.ceo_name }}</dd></div>{% endif %}
+      <div><dt>Demo turnaround</dt><dd>{{ demo_days }} days</dd></div>
+    </dl>
+  </div>
+  {% if p.mission or p.vision %}<div class="ab-mv">
+    {% if p.mission %}<article><h3>Our mission</h3><p>{{ p.mission }}</p></article>{% endif %}
+    {% if p.vision %}<article><h3>Our vision</h3><p>{{ p.vision }}</p></article>{% endif %}
+  </div>{% endif %}
+</section>
+
+<section class="wrap ab-sec" id="logo">
+  <div class="ab-two ab-logo-sec">
+    <div class="ab-logo-card"><img src="{{ logo }}" alt="{{ co.COMPANY_NAME }} logo"></div>
+    <div>
+      <p class="eyebrow">OUR LOGO</p><h2>A symbol of your satisfaction</h2>
+      <p>Our logo tells our promise. The joined letters C and S show that we stand together with our customers. The rising arrow shows that every project should lift your business higher. The connected lines remind us that technology is only useful when it serves people.</p>
+      <ul class="ab-meaning">
+        <li><b>Joined letters</b> We succeed when you succeed.</li>
+        <li><b>Rising arrow</b> Every project ends higher than it started.</li>
+        <li><b>Connected lines</b> Technology that stays close to people.</li>
+        <li><b>Navy and sky blue</b> Trust and reliability, with clarity and honesty.</li>
+      </ul>
+      <p class="ab-tag">Your satisfaction, our direction.</p>
+    </div>
+  </div>
+</section>
+
+<section class="ab-soft"><div class="wrap ab-sec">
+  <p class="eyebrow">WHAT DRIVES US</p><h2>Our motives</h2>
+  <p class="muted ab-sub">Every project we take on is measured against these promises.</p>
+  <div class="ab-grid">
+    {% for ic, t, d in [
+      ('♡','Customer satisfaction','Your happiness is how we measure success. We listen first, build second, and keep improving until you are truly satisfied.'),
+      ('₹','Low, honest pricing','Good software should not be out of reach. Clear, affordable pricing with no hidden charges.'),
+      ('✦','Quality that lasts','Clean, dependable software, carefully tested, built to serve you for years.'),
+      ('◷','Fast, visible progress','See a working demo within ' ~ demo_days ~ ' days of your request, and track every step with your reference number.'),
+      ('☺','Simple to use','Designed for real people. Your staff and customers should feel at ease from the first click.'),
+      ('⚑','Support you can count on','We stay with you after launch, answering questions and helping you grow.')] %}
+    <article class="ab-card"><span class="ab-ic" aria-hidden="true">{{ ic }}</span><h3>{{ t }}</h3><p>{{ d }}</p></article>
+    {% endfor %}
+  </div>
+</div></section>
+
+
+<section class="ab-deep"><div class="wrap ab-sec">
+  <p class="eyebrow">HOW WE BEHAVE</p><h2>Our ethics and values</h2>
+  <p class="ab-sub">We believe trust is earned quietly, through everyday conduct. These principles guide every conversation, every line of code and every invoice.</p>
+  <div class="ab-grid">
+    {% for t, d in [
+      ('Integrity','We say what we will do, and we do what we say. If something cannot be done, we tell you early and plainly.'),
+      ('Customer first, always','Decisions are made by asking what is best for the people who use our software, then for the people who pay for it.'),
+      ('Transparency','Clear prices, clear timelines, clear status. You always know where your request stands.'),
+      ('Respect','Every client, big or small, receives the same courtesy, patience and attention. No question is a silly one.'),
+      ('Confidentiality','Your data, ideas and customers are yours. We protect them as carefully as our own.'),
+      ('Accountability','When we make a mistake, we own it, fix it quickly and learn from it.'),
+      ('Fairness','Honest dealings with clients, team members and partners, with no shortcuts and no pressure tactics.'),
+      ('Care for people','We treat our team with kindness and we build software that serves communities, not just businesses.')] %}
+    <article class="ab-card dark"><span class="ab-num">{{ '%02d' % loop.index }}</span><h3>{{ t }}</h3><p>{{ d }}</p></article>
+    {% endfor %}
+  </div>
+  <p class="ab-promise">Our promise: you will never feel rushed, misled or overcharged. If you are not happy, we keep working until you are.</p>
+</div></section>
+
+<section class="wrap ab-sec ab-sec-tight" id="ceo">
+  <p class="eyebrow">LEADERSHIP</p><h2>About CEO</h2>
+  {% if p.ceo_name %}
+  <div class="ab-ceo">
+    <div class="ab-ceo-photo">{% if p.ceo_photo %}<img src="{{ url_for('media', name=p.ceo_photo) }}" alt="{{ p.ceo_name }}">{% else %}<span>{{ p.ceo_name[:1] }}</span>{% endif %}</div>
+    <div><h3>{{ p.ceo_name }}</h3><p class="ab-role">{{ p.ceo_title or 'Chief Executive Officer' }}</p>
+      {% if p.ceo_message %}<blockquote>{% for para in p.ceo_message.split('\n') if para.strip() %}<p>{{ para }}</p>{% endfor %}</blockquote>{% endif %}</div>
+  </div>
+  {% else %}<p class="muted">CEO details will appear here soon.</p>{% endif %}
+</section>
+
+<section class="wrap ab-sec" id="team">
+  <p class="eyebrow">OUR PEOPLE</p><h2>Our team</h2>
+  {% if team %}
+  <div class="ab-team">
+    {% for e in team %}<article class="ab-person">
+      <div class="ab-avatar">{% if e.photo %}<img src="{{ url_for('media', name=e.photo) }}" alt="{{ e.name }}" loading="lazy">{% else %}<span>{{ e.name[:1] }}</span>{% endif %}</div>
+      <h3>{{ e.name }}</h3><p class="ab-role">{{ e.role }}</p>{% if e.bio %}<p class="small muted">{{ e.bio }}</p>{% endif %}
+    </article>{% endfor %}
+  </div>
+  {% else %}<p class="muted">Our team details will appear here soon.</p>{% endif %}
+</section>
+
+<section class="ab-soft"><div class="wrap ab-sec">
+  <div class="ab-two">
+    <div><p class="eyebrow">FIND US</p><h2>Contact and address</h2>
+      <address class="ab-addr">
+        <p><b>{{ co.COMPANY_NAME }}</b></p>
+        {% if p.address %}<p>{{ p.address }}</p>{% else %}<p class="muted">Address will be shared here soon.</p>{% endif %}
+        {% if p.phone %}<p>Phone: <a href="tel:{{ p.phone }}">{{ p.phone }}</a></p>{% endif %}
+        {% if p.email %}<p>Email: <a href="mailto:{{ p.email }}">{{ p.email }}</a></p>{% endif %}
+      </address></div>
+    <div class="ab-cta"><h3>Ready when you are</h3><p>Tell us what your organization needs. We will reply with a working demo in {{ demo_days }} days.</p>
+      <a class="btn" href="{{ url_for('home') }}#services">Request a service</a><a class="btn line dark" href="{{ url_for('track') }}">Track a request</a></div>
+  </div>
+</div></section>
+</main>
+{% endblock %}
